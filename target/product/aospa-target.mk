@@ -41,6 +41,12 @@ PRODUCT_PRODUCT_PROPERTIES += \
     ro.surface_flinger.supports_background_blur=1
 endif
 
+# Desktop windowing flags for large screens (taskbar, freeform windows, mouse). Tablets set
+# TARGET_IS_TABLET in their device.mk, which is inherited before this file.
+ifeq ($(TARGET_IS_TABLET),true)
+PRODUCT_RELEASE_CONFIG_MAPS += vendor/aospa/release/tablet/release_config_map.textproto
+endif
+
 # AOSPA Version.
 $(call inherit-product, vendor/aospa/target/product/version.mk)
 
