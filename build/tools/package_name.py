@@ -18,6 +18,7 @@ ro.build.date.utc in UTC, so the name stays the same however late the package is
 
 import argparse
 import datetime
+import os
 import sys
 import zipfile
 
@@ -26,15 +27,42 @@ GMS_MARKERS = ("/priv-app/Phonesky/", "/priv-app/PrebuiltGmsCore")
 
 
 def read_props(target_files):
-    with zipfile.ZipFile(target_files) as zf:
-        names = zf.namelist()
+    tf_dir = None
+    if os.path.isdir(target_files):
+        tf_dir = target_files
+    elif not os.path.exists(target_files) and target_files.endswith(".zip"):
+        candidate = target_files[:-4]
+        if os.path.isdir(candidate):
+            tf_dir = candidate
+
+    if tf_dir is not None:
         for name in BUILD_PROPS:
-            if name in names:
-                body = zf.read(name).decode(errors="replace")
+            prop_path = os.path.join(tf_dir, name)
+            if os.path.isfile(prop_path):
+                with open(prop_path, errors="replace") as f:
+                    body = f.read()
                 break
         else:
-            raise SystemExit(f"{target_files}: no system build.prop; is this a target-files zip?")
-        gms = any(marker in name for name in names for marker in GMS_MARKERS)
+            raise SystemExit(f"{tf_dir}: no system build.prop; is this a target-files directory?")
+        gms = False
+        for root, dirs, _ in os.walk(tf_dir):
+            rel = "/" + os.path.relpath(root, tf_dir).replace(os.sep, "/") + "/"
+            if any(marker in rel for marker in GMS_MARKERS):
+                gms = True
+                break
+            if any(marker in rel + d + "/" for d in dirs for marker in GMS_MARKERS):
+                gms = True
+                break
+    else:
+        with zipfile.ZipFile(target_files) as zf:
+            names = zf.namelist()
+            for name in BUILD_PROPS:
+                if name in names:
+                    body = zf.read(name).decode(errors="replace")
+                    break
+            else:
+                raise SystemExit(f"{target_files}: no system build.prop; is this a target-files zip?")
+            gms = any(marker in name for name in names for marker in GMS_MARKERS)
     props = {}
     for line in body.splitlines():
         if "=" in line and not line.startswith("#"):
